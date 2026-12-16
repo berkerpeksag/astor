@@ -355,6 +355,49 @@ class CodegenTestCase(unittest.TestCase, Comparisons):
         self.assertTrue(math.isnan(v.real))
         self.assertEqual(v.imag, -1e1000)
 
+    def test_constant_tuple_inf_and_nan(self):
+        val = astornum((1, 2, 1e10000, 'foo'))
+        self.assertEqual(val, (1, 2, float('inf'), 'foo'))
+
+        self.assertEqual(astornum((1e10000,)), (float('inf'),))
+        self.assertEqual(astornum(()), ())
+
+        nested = astornum(((1e10000, -1e10000), float('nan'), 1e10000j))
+        self.assertEqual(nested[0], (float('inf'), float('-inf')))
+        self.assertTrue(math.isnan(nested[1]))
+        self.assertEqual(nested[2], 1e10000j)
+
+        call_node = ast.Call(
+            func=ast.Name(id='f'),
+            args=[ast.Constant(value=(1, 1e10000))],
+            keywords=[],
+        )
+        self.assertAstEqualsSource(call_node, 'f((1, 1e1000))')
+
+        cmp_node = ast.Expr(value=ast.Compare(
+            left=ast.Name(id='x'),
+            ops=[ast.In()],
+            comparators=[ast.Constant(value=(1, 1e10000))],
+        ))
+        self.assertAstEqualsSource(cmp_node, 'x in (1, 1e1000)')
+
+        if_node = ast.If(
+            test=ast.Constant(value=(1, 1e10000)),
+            body=[ast.Pass()],
+            orelse=[],
+        )
+        self.assertAstEqualsSource(if_node, 'if (1, 1e1000):\n    pass')
+
+        slice_node = ast.Subscript(
+            value=ast.Name(id='x'),
+            slice=ast.Slice(
+                lower=ast.Constant(value=(1, 1e10000)),
+                upper=None,
+                step=None,
+            ),
+        )
+        self.assertAstEqualsSource(slice_node, 'x[(1, 1e1000):]')
+
     def test_unary(self):
         source = """
             -(1) + ~(2) + +(3)

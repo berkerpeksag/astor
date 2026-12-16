@@ -637,6 +637,12 @@ class SourceGenerator(ExplicitNodeVisitor):
             self._handle_string_constant(node, node.value)
         elif value is Ellipsis:
             self.write('...')
+        elif isinstance(value, tuple):
+            with self.delimit('()'):
+                self.comma_list(
+                    [ast.Constant(value=item) for item in value],
+                    len(value) == 1,
+                )
         else:
             self.write(repr(value))
 
