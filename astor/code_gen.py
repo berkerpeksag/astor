@@ -308,8 +308,8 @@ class SourceGenerator(ExplicitNodeVisitor):
                        node.value)
 
     def visit_AnnAssign(self, node):
-        set_precedence(node, node.target, node.annotation)
-        set_precedence(Precedence.Comma, node.value)
+        set_precedence(node, node.target)
+        set_precedence(Precedence.Comma, node.annotation, node.value)
         need_parens = isinstance(node.target, ast.Name) and not node.simple
         begin = '(' if need_parens else ''
         end = ')' if need_parens else ''
@@ -395,14 +395,14 @@ class SourceGenerator(ExplicitNodeVisitor):
             self.newline(extra=2)
 
     def visit_If(self, node):
-        set_precedence(node, node.test)
+        set_precedence(Precedence.Comma, node.test)
         self.statement(node, 'if ', node.test, ':')
         self.body(node.body)
         while True:
             else_ = node.orelse
             if len(else_) == 1 and isinstance(else_[0], ast.If):
                 node = else_[0]
-                set_precedence(node, node.test)
+                set_precedence(Precedence.Comma, node.test)
                 self.write(self.newline, 'elif ', node.test, ':')
                 self.body(node.body)
             else:
@@ -422,7 +422,7 @@ class SourceGenerator(ExplicitNodeVisitor):
         self.visit_For(node, is_async=True)
 
     def visit_While(self, node):
-        set_precedence(node, node.test)
+        set_precedence(Precedence.Comma, node.test)
         self.statement(node, 'while ', node.test, ':')
         self.body_or_else(node)
 
@@ -925,7 +925,7 @@ class SourceGenerator(ExplicitNodeVisitor):
             self.write(node.value, '[', node.slice, ']')
 
     def visit_Slice(self, node):
-        set_precedence(node, node.lower, node.upper, node.step)
+        set_precedence(Precedence.Comma, node.lower, node.upper, node.step)
         self.conditional_write(node.lower)
         self.write(':')
         self.conditional_write(node.upper)
