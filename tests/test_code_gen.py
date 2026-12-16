@@ -1079,6 +1079,82 @@ def _mdiff():
         '''
         self.assertSrcRoundtrips(source)
 
+    @unittest.skipUnless(sys.version_info >= (3, 12, 0),
+                         "type parameter introduced in Python 3.12")
+    def test_type_parameter_defaults_ast(self):
+        tv = ast.TypeVar('T')
+        tv.default_value = ast.Name(id='int', ctx=ast.Load())
+        cls = ast.ClassDef(
+            name='C', bases=[], keywords=[], body=[ast.Pass()],
+            decorator_list=[], type_params=[tv],
+        )
+        self.assertAstEqualsSource(cls, 'class C[T = int]:\n    pass')
+
+        tv_bound = ast.TypeVar('T', bound=ast.Name(id='int', ctx=ast.Load()))
+        tv_bound.default_value = ast.Name(id='bool', ctx=ast.Load())
+        ps = ast.ParamSpec('P')
+        ps.default_value = ast.List(
+            elts=[ast.Name(id='int', ctx=ast.Load())], ctx=ast.Load(),
+        )
+        tvt = ast.TypeVarTuple('Ts')
+        tvt.default_value = ast.Starred(
+            value=ast.Subscript(
+                value=ast.Name(id='tuple', ctx=ast.Load()),
+                slice=ast.Tuple(
+                    elts=[ast.Name(id='int', ctx=ast.Load()), ast.Constant(Ellipsis)],
+                    ctx=ast.Load(),
+                ),
+                ctx=ast.Load(),
+            ),
+            ctx=ast.Load(),
+        )
+        fn = ast.FunctionDef(
+            name='f',
+            args=ast.arguments(
+                posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[],
+            ),
+            body=[ast.Pass()],
+            decorator_list=[],
+            type_params=[tv_bound, ps, tvt],
+        )
+        self.assertAstEqualsSource(
+            fn,
+            'def f[T: int = bool, **P = [int], *Ts = *tuple[int, ...]]():\n    pass',
+        )
+
+        tv_tuple = ast.TypeVar('T')
+        tv_tuple.default_value = ast.Tuple(
+            elts=[ast.Name(id='int', ctx=ast.Load()), ast.Name(id='str', ctx=ast.Load())],
+            ctx=ast.Load(),
+        )
+        alias = ast.TypeAlias(
+            name=ast.Name(id='A', ctx=ast.Store()),
+            type_params=[tv_tuple],
+            value=ast.Name(id='T', ctx=ast.Load()),
+        )
+        self.assertAstEqualsSource(alias, 'type A[T = (int, str)] = T')
+
+    @unittest.skipUnless(sys.version_info >= (3, 13, 0),
+                         "type parameter defaults introduced in Python 3.13")
+    def test_type_parameter_defaults(self):
+        source = '''
+        class C[T = int]:
+            pass
+
+
+        def f[T: int = bool, **P = [int], *Ts = *tuple[int, ...]]():
+            pass
+
+
+        async def g[T: (int, str) = (int, str)]():
+            pass
+
+
+        type A[T = int] = list[T]
+        type B[T = lambda: 1] = T
+        '''
+        self.assertAstRoundtrips(source)
+
     def test_do_not_add_excessive_parenthesis_in_keys_of_dict_literals(self):
         source = 'spam = {(3):4}'
         target = 'spam = {3: 4}'

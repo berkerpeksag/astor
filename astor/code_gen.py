@@ -336,18 +336,28 @@ class SourceGenerator(ExplicitNodeVisitor):
         self.write(' = ')
         self.visit(node.value)
 
+    def type_param_default(self, node):
+        # PEP 696 (Python >= 3.13)
+        default_value = getattr(node, 'default_value', None)
+        if default_value is not None:
+            set_precedence(Precedence.Comma, default_value)
+            self.write(' = ', default_value)
+
     def visit_TypeVar(self, node):
         self.write(node.name)
         if node.bound:
             self.write(': ', node.bound)
+        self.type_param_default(node)
 
     def visit_TypeVarTuple(self, node):
         self.write('*')
         self.write(node.name)
+        self.type_param_default(node)
 
     def visit_ParamSpec(self, node):
         self.write('**')
         self.write(node.name)
+        self.type_param_default(node)
 
     def visit_FunctionDef(self, node, is_async=False):
         prefix = 'async ' if is_async else ''
