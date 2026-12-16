@@ -458,6 +458,38 @@ class CodegenTestCase(unittest.TestCase, Comparisons):
         """
         self.assertAstRoundtripsGtVer(source, (2, 7))
 
+    def test_tuple_parens_in_control_flow_and_slices(self):
+        source = """
+            if (a, b):
+                pass
+            elif (c, d):
+                pass
+            if (a,):
+                pass
+            while (a, b):
+                pass
+            while (a,):
+                pass
+            x[(a, b):]
+            x[:(a, b)]
+            x[::(a, b)]
+            x[(a, b):(c, d):(e, f)]
+        """
+        self.assertAstRoundtrips(source)
+
+    def test_tuple_and_yield_parens_in_annassign(self):
+        source = """
+            x: (int, str) = f()
+            x: (int, str)
+            (x): (int, str) = f()
+            x.y: (int, str)
+            x[0]: (int, str) = 1
+            x: (*a,)
+            x: (yield) = 1
+            x: (yield from a)
+        """
+        self.assertAstRoundtripsGtVer(source, (3, 6))
+
     def test_output_formatting(self):
         source = """
             __all__ = ['ArgumentParser', 'ArgumentError', 'ArgumentTypeError',
